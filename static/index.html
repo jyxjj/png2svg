@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>实物图转 SVG</title>
+  <link rel="stylesheet" href="/static/app.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Photo to Line SVG</p>
+        <h1>实物图转 SVG</h1>
+        <p class="subtitle">用你自己的多模态模型识别实物结构，输出完全线条图。白色连杆贴在泡沫上时，会同时参考原图和增强图，避免只描出黑点。</p>
+      </div>
+      <div class="status" id="statusBadge">等待导入模型</div>
+    </header>
+
+    <main class="layout">
+      <aside class="panel config-panel">
+        <h2>1. 导入多模态模型</h2>
+        <label>接口类型
+          <select id="provider">
+            <option value="openai">OpenAI 兼容（GPT / Qwen / GLM / LM Studio / vLLM）</option>
+            <option value="ollama">Ollama 本地视觉模型</option>
+            <option value="custom">自定义 HTTP 接口</option>
+          </select>
+        </label>
+        <label>接口地址
+          <input id="baseUrl" type="text" placeholder="https://api.openai.com/v1 或 http://127.0.0.1:11434" />
+        </label>
+        <label>API Key
+          <input id="apiKey" type="password" placeholder="本地模型可留空" />
+        </label>
+        <label>模型名称
+          <input id="modelName" type="text" placeholder="例如 qwen2.5-vl、gpt-4.1、llava" />
+        </label>
+        <div class="row">
+          <label>超时（秒）
+            <input id="timeout" type="number" min="20" max="600" value="120" />
+          </label>
+          <label>温度
+            <input id="temperature" type="number" min="0" max="1" step="0.1" value="0.1" />
+          </label>
+        </div>
+
+        <details id="customBox" class="custom-box">
+          <summary>自定义请求模板</summary>
+          <label>请求 URL
+            <input id="customUrl" type="text" placeholder="{{base_url}}/v1/chat/completions" />
+          </label>
+          <label>请求头 JSON
+            <textarea id="customHeaders" rows="3" placeholder='{"Authorization":"Bearer {{api_key}}"}'></textarea>
+          </label>
+          <label>请求体 JSON
+            <textarea id="customBody" rows="8" placeholder='{"model":"{{model}}","messages":[{"role":"user","content":[{"type":"text","text":"{{prompt}}"},{"type":"image_url","image_url":{"url":"{{image_data_url}}"}}]}]}'></textarea>
+          </label>
+          <label>响应文本路径
+            <input id="customPath" type="text" value="choices.0.message.content" />
+          </label>
+          <p class="hint">可用变量：base_url、api_key、model、system、prompt、image_data_url、image_base64、enhanced_data_url、enhanced_base64。</p>
+        </details>
+
+        <div class="actions">
+          <button id="saveBtn" class="ghost" type="button">保存配置</button>
+          <button id="pingBtn" class="ghost" type="button">测试连接</button>
+        </div>
+
+        <h2>2. 上传实物图</h2>
+        <label class="dropzone" id="dropzone">
+          <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" hidden />
+          <strong>点击或拖入 PNG / JPG</strong>
+          <span>建议拍摄清晰、零件完整的照片</span>
+        </label>
+        <p class="file-name" id="fileName">尚未选择图片</p>
+
+        <h2>3. 转换设置</h2>
+        <label>识别流程
+          <select id="mode">
+            <option value="two_pass">两段式：先识别结构，再描线（推荐）</option>
+            <option value="single_pass">单次直接描线（更快）</option>
+            <option value="detail">本地提取零件与内部细节</option>
+          </select>
+        </label>
+        <label class="check">
+          <input id="refine" type="checkbox" checked />
+          描线后再校对一次，补全漏画的浅色连杆
+        </label>
+        <label class="check">
+          <input id="detail" type="checkbox" checked />
+          只要零件，并补全内部孔、槽、齿和加强筋
+        </label>
+        <button id="convertBtn" class="primary" type="button" disabled>开始转换</button>
+        <p class="hint" id="progressHint">转换会调用你导入的模型，两段式大约需要几次请求。</p>
+      </aside>
+
+      <section class="panel preview-panel">
+        <div class="preview-grid">
+          <figure>
+            <figcaption>原图</figcaption>
+            <div class="stage" id="originalStage"><span>等待上传</span></div>
+          </figure>
+          <figure>
+            <figcaption>增强辅助图（给模型看孔和黑点）</figcaption>
+            <div class="stage" id="enhancedStage"><span>上传后生成</span></div>
+          </figure>
+          <figure class="svg-figure">
+            <figcaption>线条 SVG</figcaption>
+            <div class="stage svg-stage" id="svgStage"><span>转换后显示</span></div>
+          </figure>
+        </div>
+
+        <div class="result-bar">
+          <div>
+            <strong id="resultSummary">还没有转换结果</strong>
+            <p id="resultWarnings" class="hint"></p>
+          </div>
+          <div class="actions">
+            <button id="downloadBtn" class="ghost" type="button" disabled>下载 SVG</button>
+            <button id="copyBtn" class="ghost" type="button" disabled>复制 SVG</button>
+          </div>
+        </div>
+
+        <details class="logs">
+          <summary>结构识别与模型原始输出</summary>
+          <pre id="logBox">暂无</pre>
+        </details>
+      </section>
+    </main>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
